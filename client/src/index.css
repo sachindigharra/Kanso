@@ -1,4 +1,34 @@
+/* Official Stellantis identity tokens. Use these (or tints of them) for every colour. */
+:root {
+  --stla-blue: #243782;
+  --stla-navy: #002855;
+  --stla-blue-2: #1d428a;
+  --stla-light-blue: #c3d7ee;
+  --stla-burnt-orange: #d45d00;
+  --stla-tangerine: #e94e24;
+  --stla-mint: #43aaa0;
+  --stla-orange: #eca935;
+  --stla-anthracite: #282b34;
+}
+
+html,
+body,
+#root {
+  min-height: 100%;
+}
+
 body {
   margin: 0;
-  background: #f5f6fa;
+}
+
+/* Slim scrollbars for tables and drawers */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--stla-light-blue) transparent;
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
 }

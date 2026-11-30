@@ -40,7 +40,8 @@ export interface User {
   name: string
   email: string
   role: Role
-  active: boolean
+  status: UserStatus
+  createdAt: string
 }
 
 export interface Ref {
@@ -103,6 +104,9 @@ export interface Jira {
   testPlannedDate?: string
   testActualDate?: string
   testExecutionHours: number
+  progressPercent: number
+  businessValidationStatus: ValidationStatus
+  latestUpdate?: LatestUpdate
 }
 
 export interface JiraDetailsInput {
@@ -245,4 +249,248 @@ export interface JiraFilters {
   projectId?: number
   q?: string
   mine?: boolean
+}
+
+// ---------- users and sign-up ----------
+
+export type UserStatus = 'PENDING' | 'ACTIVE' | 'INACTIVE'
+
+export interface RegistrationResult {
+  status: UserStatus
+  message: string
+}
+
+export interface UserCounts {
+  pending: number
+  active: number
+  inactive: number
+}
+
+// ---------- worklog and timeline ----------
+
+export type ValidationStatus = 'NOT_STARTED' | 'IN_PROGRESS' | 'VALIDATED' | 'REJECTED'
+export const VALIDATION_STATUSES: ValidationStatus[] = ['NOT_STARTED', 'IN_PROGRESS', 'VALIDATED', 'REJECTED']
+
+export interface LatestUpdate {
+  id: number
+  date: string
+  author: string
+  role: Role
+  completed?: string
+  statusNote?: string
+  nextSteps?: string
+  blockers?: string
+  comments?: string
+  progressPercent?: number
+}
+
+export interface WorklogEntry {
+  id: number
+  jiraId: number
+  jiraKey: string
+  jiraTitle: string
+  entryDate: string
+  authorId: number
+  author: string
+  authorRole: Role
+  completedToday?: string
+  progressPercent?: number
+  statusNote?: string
+  nextSteps?: string
+  blockers?: string
+  testingActivities?: string
+  testingStatus?: TestStatus
+  validationStatus?: ValidationStatus
+  comments?: string
+  createdAt: string
+  edited: boolean
+  /** History brought in from an Excel or CSV tracker; its time of day is the import time, so it is not shown. */
+  imported: boolean
+}
+
+export interface WorklogInput {
+  entryDate?: string
+  completedToday?: string
+  progressPercent?: number
+  statusNote?: string
+  nextSteps?: string
+  blockers?: string
+  raiseBlocker?: boolean
+  testingActivities?: string
+  testingStatus?: TestStatus
+  validationStatus?: ValidationStatus
+  comments?: string
+}
+
+export interface WorklogEdit {
+  completedToday?: string
+  statusNote?: string
+  nextSteps?: string
+  blockers?: string
+  testingActivities?: string
+  comments?: string
+}
+
+export interface TimelineItem {
+  kind: 'UPDATE' | 'STATUS_CHANGE' | 'EVENT'
+  date: string
+  at: string
+  user?: string
+  role?: Role
+  update?: WorklogEntry
+  fromValue?: string
+  toValue?: string
+  action?: string
+  text?: string
+}
+
+// ---------- import ----------
+
+export interface ImportRow {
+  /** Set when the workbook has several sheets. */
+  sheet?: string | null
+  row: number
+  jiraKey?: string
+  action: 'CREATE' | 'UPDATE' | 'UNCHANGED' | 'ERROR'
+  changes: number
+  errors: string[]
+  warnings: string[]
+  /** What the importer worked out for the row: phase, progress, due date, timeline entries. */
+  notes: string[]
+}
+
+export interface ImportReport {
+  fileName: string
+  dryRun: boolean
+  totalRows: number
+  created: number
+  updated: number
+  unchanged: number
+  failed: number
+  warnings: number
+  /** Repeated header rows and section titles skipped between tables. */
+  ignoredRows: number
+  ignoredColumns: string[]
+  fileErrors: string[]
+  notes: string[]
+  rows: ImportRow[]
+}
+
+// ---------- reports ----------
+
+export interface Movement {
+  jiraId: number
+  jiraKey: string
+  title?: string
+  from: string
+  to: string
+  by?: string
+  at: string
+}
+
+export interface DailyReport {
+  date: string
+  summary: {
+    updates: number
+    jiraUpdated: number
+    contributors: number
+    completedItems: number
+    openJira: number
+    blockedJira: number
+    jiraWithoutUpdate: number
+  }
+  completed: {
+    jiraId: number
+    jiraKey: string
+    title: string
+    author: string
+    role: Role
+    text: string
+    progressPercent?: number
+  }[]
+  blockers: {
+    source: 'TRACKED' | 'REPORTED'
+    jiraId: number
+    jiraKey: string
+    title: string
+    text: string
+    reportedBy?: string
+    ageDays: number
+  }[]
+  openTasks: {
+    jiraId: number
+    jiraKey: string
+    title: string
+    phase: Phase
+    priority: Priority
+    progressPercent: number
+    owner?: string
+    dueDate?: string
+    overdue: boolean
+    updatedOnDate: boolean
+    nextSteps?: string
+    lastUpdate?: string
+  }[]
+  movements: Movement[]
+}
+
+export interface WeeklyReport {
+  weekStart: string
+  weekEnd: string
+  summary: {
+    updates: number
+    jiraWithActivity: number
+    created: number
+    completed: number
+    pendingAtEnd: number
+    movedForward: number
+    movedBackward: number
+    blockedNow: number
+  }
+  phaseAtStart: Record<string, number>
+  phaseAtEnd: Record<string, number>
+  movementMatrix: { from: string; to: string; count: number }[]
+  movements: Movement[]
+  days: { date: string; updates: number; completedItems: number; movements: number }[]
+  jiras: {
+    jiraId: number
+    jiraKey: string
+    title: string
+    phaseAtStart?: string
+    phaseAtEnd?: string
+    progressStart?: number
+    progressEnd?: number
+    updates: number
+    openBlockers: number
+    lastUpdate?: string
+  }[]
+}
+
+export interface MonthlyReport {
+  month: string
+  summary: {
+    created: number
+    closed: number
+    carriedIn: number
+    openAtEnd: number
+    closureRate: number
+    avgCycleDays: number
+    updates: number
+    activeContributors: number
+  }
+  closedByType: Record<string, number>
+  weeks: { weekStart: string; created: number; closed: number; updates: number }[]
+  trend: { month: string; created: number; closed: number; openAtEnd: number; avgCycleDays: number; updates: number }[]
+  team: {
+    userId: number
+    name: string
+    role: Role
+    assigned: number
+    completed: number
+    completionRate: number
+    updates: number
+    activeDays: number
+    blocked: number
+    overdue: number
+  }[]
 }

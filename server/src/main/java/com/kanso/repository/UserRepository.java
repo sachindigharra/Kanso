@@ -12,7 +12,18 @@ public interface UserRepository extends JpaRepository<User, Long> {
 
     boolean existsByEmailIgnoreCase(String email);
 
-    List<User> findByRoleAndActiveTrue(Role role);
+    List<User> findByRoleAndActiveTrueAndApprovedTrue(Role role);
 
-    List<User> findByActiveTrueOrderByNameAsc();
+    /** Users who can sign in, e.g. admins to notify or people who can be assigned to a Jira. */
+    default List<User> findActiveByRole(Role role) {
+        return findByRoleAndActiveTrueAndApprovedTrue(role);
+    }
+
+    List<User> findByActiveTrueAndApprovedTrueOrderByNameAsc();
+
+    long countByApprovedFalse();
+
+    long countByApprovedTrueAndActiveTrue();
+
+    long countByApprovedTrueAndActiveFalse();
 }

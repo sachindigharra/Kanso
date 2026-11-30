@@ -3,21 +3,32 @@ import type {
   AuditEntry,
   BaStats,
   CarryForwardResult,
+  DailyReport,
   DeveloperStats,
   DocType,
   DocumentItem,
+  ImportReport,
   Item,
   Jira,
   JiraDetailsInput,
   JiraFilters,
+  MonthlyReport,
   NotificationItem,
   Phase,
   Project,
   ProjectDashboard,
+  RegistrationResult,
   Role,
   TesterStats,
   TimeEntry,
+  TimelineItem,
   User,
+  UserCounts,
+  UserStatus,
+  WeeklyReport,
+  WorklogEdit,
+  WorklogEntry,
+  WorklogInput,
 } from './types'
 
 const data = <T>(promise: Promise<{ data: T }>) => promise.then((r) => r.data)
@@ -26,14 +37,19 @@ export const authApi = {
   login: (email: string, password: string) =>
     data<{ token: string; user: User }>(http.post('/auth/login', { email, password })),
   me: () => data<User>(http.get('/auth/me')),
+  register: (body: { name: string; email: string; password: string }) =>
+    data<RegistrationResult>(http.post('/auth/register', body)),
+  options: () => data<{ registrationEnabled: boolean }>(http.get('/auth/options')),
 }
 
 export const userApi = {
   list: (includeInactive = false) => data<User[]>(http.get('/users', { params: { includeInactive } })),
+  counts: () => data<UserCounts>(http.get('/users/counts')),
   create: (body: { name: string; email: string; password: string; role: Role }) =>
     data<User>(http.post('/users', body)),
-  update: (id: number, body: { name?: string; role?: Role; active?: boolean; password?: string }) =>
+  update: (id: number, body: { name?: string; role?: Role; status?: UserStatus; password?: string }) =>
     data<User>(http.put(`/users/${id}`, body)),
+  reject: (id: number) => http.delete(`/users/${id}`),
 }
 
 export const projectApi = {
@@ -103,6 +119,33 @@ export const adminApi = {
     data<{ openPointEscalations: number; deadlineAlerts: number; missingDocumentAlerts: number }>(
       http.post('/admin/escalations/run'),
     ),
+}
+
+export const worklogApi = {
+  list: (jiraId: number) => data<WorklogEntry[]>(http.get(`/jiras/${jiraId}/worklogs`)),
+  timeline: (jiraId: number) => data<TimelineItem[]>(http.get(`/jiras/${jiraId}/timeline`)),
+  add: (jiraId: number, body: WorklogInput) => data<WorklogEntry>(http.post(`/jiras/${jiraId}/worklogs`, body)),
+  edit: (id: number, body: WorklogEdit) => data<WorklogEntry>(http.put(`/worklogs/${id}`, body)),
+  remove: (id: number) => http.delete(`/worklogs/${id}`),
+  recent: (limit = 15) => data<WorklogEntry[]>(http.get('/worklogs/recent', { params: { limit } })),
+}
+
+export const importApi = {
+  run: (file: File, options: { projectId?: number; month?: string; dryRun: boolean }) => {
+    const form = new FormData()
+    form.append('file', file)
+    form.append('dryRun', String(options.dryRun))
+    if (options.projectId) form.append('projectId', String(options.projectId))
+    if (options.month) form.append('month', options.month)
+    return data<ImportReport>(http.post('/imports/jira', form))
+  },
+  templatePath: '/imports/jira/template.csv',
+}
+
+export const reportApi = {
+  daily: (date?: string) => data<DailyReport>(http.get('/reports/daily', { params: { date } })),
+  weekly: (date?: string) => data<WeeklyReport>(http.get('/reports/weekly', { params: { date } })),
+  monthly: (month?: string) => data<MonthlyReport>(http.get('/reports/monthly', { params: { month } })),
 }
 
 /** Downloads through axios so the Authorization header is sent. */

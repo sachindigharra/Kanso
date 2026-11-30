@@ -21,7 +21,6 @@ public class DbUserDetailsService implements UserDetailsService {
         return User.withUsername(user.getEmail())
                 .password(user.getPasswordHash())
                 .roles(user.getRole().name())
-                .disabled(!user.isActive())
                 .build();
     }
 }

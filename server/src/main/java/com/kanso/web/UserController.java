@@ -1,12 +1,13 @@
 package com.kanso.web;
 
+import com.kanso.domain.Role;
 import com.kanso.dto.Requests.CreateProject;
 import com.kanso.dto.Requests.CreateUser;
 import com.kanso.dto.Requests.UpdateUser;
 import com.kanso.dto.Views.ProjectView;
+import com.kanso.dto.Views.UserCounts;
 import com.kanso.dto.Views.UserView;
 import com.kanso.security.CurrentUser;
-import com.kanso.domain.Role;
 import com.kanso.service.UserService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -24,11 +25,17 @@ public class UserController {
     private final UserService userService;
     private final CurrentUser currentUser;
 
-    /** Everyone sees active users (for assignment pickers); only admins may list inactive ones too. */
+    /** Everyone sees users who can sign in (for assignment pickers); admins can also list pending and inactive ones. */
     @GetMapping("/users")
     public List<UserView> users(@RequestParam(defaultValue = "false") boolean includeInactive) {
         boolean admin = currentUser.get().getRole() == Role.ADMIN;
         return userService.list(includeInactive && admin);
+    }
+
+    @GetMapping("/users/counts")
+    @PreAuthorize("hasRole('ADMIN')")
+    public UserCounts counts() {
+        return userService.counts();
     }
 
     @PostMapping("/users")
@@ -42,6 +49,14 @@ public class UserController {
     @PreAuthorize("hasRole('ADMIN')")
     public UserView update(@PathVariable Long id, @Valid @RequestBody UpdateUser req) {
         return userService.update(id, req);
+    }
+
+    /** Rejects (deletes) a pending registration. */
+    @DeleteMapping("/users/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @PreAuthorize("hasRole('ADMIN')")
+    public void reject(@PathVariable Long id) {
+        userService.reject(id);
     }
 
     @GetMapping("/projects")

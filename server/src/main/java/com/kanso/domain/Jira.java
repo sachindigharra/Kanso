@@ -1,6 +1,7 @@
 package com.kanso.domain;
 
 import jakarta.persistence.*;
+import org.hibernate.annotations.ColumnDefault;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
@@ -94,6 +95,16 @@ public class Jira {
 
     @Column(name = "completed_at")
     private Instant completedAt;
+
+    /** Overall completion (0-100), kept current by worklog updates and imports. */
+    @Column(name = "progress_percent", nullable = false)
+    @ColumnDefault("0")
+    private int progressPercent;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "business_validation_status", nullable = false)
+    @ColumnDefault("'NOT_STARTED'")
+    private ValidationStatus businessValidationStatus = ValidationStatus.NOT_STARTED;
 
     // ---- Business analyst section ----
     @Enumerated(EnumType.STRING)

@@ -1,6 +1,7 @@
 package com.kanso.dto;
 
 import com.kanso.domain.*;
+import com.kanso.dto.Views.LatestUpdate;
 import com.kanso.dto.Views.ProjectRef;
 import com.kanso.dto.Views.UserRef;
 
@@ -55,13 +56,16 @@ public record JiraDto(
         int prodDefects,
         LocalDate testPlannedDate,
         LocalDate testActualDate,
-        double testExecutionHours) {
+        double testExecutionHours,
+        int progressPercent,
+        ValidationStatus businessValidationStatus,
+        LatestUpdate latestUpdate) {
 
     public static boolean isOverdue(Jira j, LocalDate today) {
         return j.getDueDate() != null && j.getDueDate().isBefore(today) && !j.getPhase().isDone();
     }
 
-    public static JiraDto of(Jira j, long openPoints, long openBlockers) {
+    public static JiraDto of(Jira j, long openPoints, long openBlockers, LatestUpdate latest) {
         return new JiraDto(
                 j.getId(), j.getJiraKey(), j.getTitle(), j.getDescription(), j.getType(), j.getPriority(),
                 j.getSprint(), j.getReleaseName(), j.getClientName(), j.getBusinessInfo(), j.getEstimationHours(),
@@ -74,6 +78,6 @@ public record JiraDto(
                 j.getReopenCount(), j.getDevPlannedDate(), j.getDevActualDate(), j.getTechnicalNotes(),
                 j.getLoggedHours(), j.getTestCaseStatus(), j.getTestCompletionPercent(), j.getDefectCount(),
                 j.getUatDefects(), j.getProdDefects(), j.getTestPlannedDate(), j.getTestActualDate(),
-                j.getTestExecutionHours());
+                j.getTestExecutionHours(), j.getProgressPercent(), j.getBusinessValidationStatus(), latest);
     }
 }

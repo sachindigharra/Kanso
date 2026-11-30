@@ -72,7 +72,7 @@ public class NotificationService {
             }
         }
         if (includeAdmins) {
-            users.findByRoleAndActiveTrue(Role.ADMIN).forEach(a -> recipients.put(a.getId(), a));
+            users.findActiveByRole(Role.ADMIN).forEach(a -> recipients.put(a.getId(), a));
         }
         if (actor != null) {
             recipients.remove(actor.getId());

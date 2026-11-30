@@ -35,3 +35,8 @@ kanso:
     email-from: ${KANSO_MAIL_FROM:}
   seed:
     enabled: true
+  registration:
+    # Public sign-up page. Disable for internet-facing deployments that create users by hand.
+    enabled: true
+    # New accounts stay pending (cannot sign in) until an admin approves them.
+    require-approval: true

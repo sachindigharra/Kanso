@@ -45,7 +45,7 @@ public class EscalationService {
 
     @Transactional
     public Result run() {
-        List<User> admins = users.findByRoleAndActiveTrue(Role.ADMIN);
+        List<User> admins = users.findActiveByRole(Role.ADMIN);
         return new Result(escalateOpenPoints(admins), alertDeadlines(), alertMissingDocuments(admins));
     }
 

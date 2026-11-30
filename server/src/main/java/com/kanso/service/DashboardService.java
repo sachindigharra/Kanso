@@ -51,7 +51,7 @@ public class DashboardService {
         List<Jira> scope = scope(month);
         Map<Long, Long> pointsRaised = toMap(openPoints.countAllGroupedByJira());
         LocalDate today = LocalDate.now();
-        return users.findByRoleAndActiveTrue(Role.BUSINESS_ANALYST).stream().map(u -> {
+        return users.findActiveByRole(Role.BUSINESS_ANALYST).stream().map(u -> {
             List<Jira> mine = scope.stream().filter(j -> is(j.getAssignedBa(), u)).toList();
             long completed = count(mine, j -> j.getDesignStatus() == WorkStatus.COMPLETED || j.getPhase().isAfter(Phase.DESIGN));
             double avgDays = average(mine.stream().filter(j -> j.getDesignActualDate() != null)
@@ -69,7 +69,7 @@ public class DashboardService {
     public List<DeveloperStats> developers(String month) {
         List<Jira> scope = scope(month);
         Set<Long> blocked = blockedIds();
-        return users.findByRoleAndActiveTrue(Role.DEVELOPER).stream().map(u -> {
+        return users.findActiveByRole(Role.DEVELOPER).stream().map(u -> {
             List<Jira> mine = scope.stream().filter(j -> is(j.getAssignedDeveloper(), u)).toList();
             Predicate<Jira> done = j -> j.getDevStatus() == WorkStatus.COMPLETED || j.getPhase().isAfter(Phase.DEVELOPMENT);
             long completed = count(mine, done);
@@ -92,7 +92,7 @@ public class DashboardService {
 
     public List<TesterStats> testers(String month) {
         List<Jira> scope = scope(month);
-        return users.findByRoleAndActiveTrue(Role.TESTER).stream().map(u -> {
+        return users.findActiveByRole(Role.TESTER).stream().map(u -> {
             List<Jira> mine = scope.stream().filter(j -> is(j.getAssignedTester(), u)).toList();
             List<Jira> tested = mine.stream().filter(j -> j.getTestCaseStatus() != TestStatus.NOT_STARTED).toList();
             return new TesterStats(u.getId(), u.getName(), mine.size(), tested.size(),

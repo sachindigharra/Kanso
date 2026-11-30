@@ -4,6 +4,7 @@ import com.kanso.domain.*;
 import com.kanso.dto.JiraDto;
 import com.kanso.dto.Requests.*;
 import com.kanso.dto.Views.CarryForwardResult;
+import com.kanso.dto.Views.LatestUpdate;
 import com.kanso.repository.*;
 import com.kanso.security.CurrentUser;
 import com.kanso.web.ApiException;
@@ -31,6 +32,7 @@ public class JiraService {
     private final OpenPointRepository openPoints;
     private final BlockerRepository blockers;
     private final DocumentRepository documents;
+    private final WorklogRepository worklogs;
     private final AuditService audit;
     private final NotificationService notifications;
     private final CurrentUser currentUser;
@@ -69,8 +71,11 @@ public class JiraService {
         List<Jira> found = jiras.findAll(spec, Sort.by(Sort.Direction.DESC, "createdAt"));
         Map<Long, Long> pointCounts = toMap(openPoints.countOpenGroupedByJira());
         Map<Long, Long> blockerCounts = toMap(blockers.countOpenGroupedByJira());
+        Map<Long, WorklogEntry> latest = new HashMap<>();
+        worklogs.findLatestPerJira().forEach(w -> latest.put(w.getJira().getId(), w));
         return found.stream()
-                .map(j -> JiraDto.of(j, pointCounts.getOrDefault(j.getId(), 0L), blockerCounts.getOrDefault(j.getId(), 0L)))
+                .map(j -> JiraDto.of(j, pointCounts.getOrDefault(j.getId(), 0L), blockerCounts.getOrDefault(j.getId(), 0L),
+                        LatestUpdate.of(latest.get(j.getId()))))
                 .toList();
     }
 
@@ -245,9 +250,21 @@ public class JiraService {
             throw ApiException.badRequest("Resolve all blockers before submitting for testing");
         }
 
+        applyPhaseChange(j, target, actor);
+        notifications.notifyJiraTeam(j, actor, "STATUS_CHANGED",
+                j.getJiraKey() + " moved from " + from + " to " + target + " by " + actor.getName(), true);
+        return toDto(j);
+    }
+
+    /**
+     * Changes the phase and its side effects (section statuses, reopen count, completion date, progress)
+     * without checking workflow rules. Callers must authorise the change; used by transitions and imports.
+     */
+    public void applyPhaseChange(Jira j, Phase target, User actor) {
+        Phase from = j.getPhase();
         j.setPhase(target);
         audit.record(j, actor, "PHASE_CHANGED", "phase", from, target);
-        if (forward) {
+        if (target.isAfter(from)) {
             if (from == Phase.DESIGN) {
                 markDesignComplete(j, actor);
             }
@@ -262,9 +279,9 @@ public class JiraService {
         } else if (!target.isDone()) {
             j.setCompletedAt(null);
         }
-        notifications.notifyJiraTeam(j, actor, "STATUS_CHANGED",
-                j.getJiraKey() + " moved from " + from + " to " + target + " by " + actor.getName(), true);
-        return toDto(j);
+        if (target.isDone()) {
+            audit.change(j, actor, "UPDATED", "progressPercent", j.getProgressPercent(), 100, j::setProgressPercent);
+        }
     }
 
     // ---------- month transition ----------
@@ -313,7 +330,8 @@ public class JiraService {
     private JiraDto toDto(Jira j) {
         return JiraDto.of(j,
                 openPoints.countByJiraIdAndStatus(j.getId(), ItemStatus.OPEN),
-                blockers.countByJiraIdAndStatus(j.getId(), ItemStatus.OPEN));
+                blockers.countByJiraIdAndStatus(j.getId(), ItemStatus.OPEN),
+                LatestUpdate.of(worklogs.findFirstByJiraIdOrderByIdDesc(j.getId()).orElse(null)));
     }
 
     private User resolveUser(Long id, Role expected) {
@@ -321,7 +339,7 @@ public class JiraService {
             return null;
         }
         User user = users.findById(id).orElseThrow(() -> ApiException.badRequest("Unknown user " + id));
-        if (user.getRole() != expected || !user.isActive()) {
+        if (user.getRole() != expected || !user.canSignIn()) {
             throw ApiException.badRequest(user.getName() + " cannot be assigned as " + expected);
         }
         return user;
@@ -346,11 +364,7 @@ public class JiraService {
     }
 
     private <T> void apply(Jira j, User actor, String field, T oldValue, T newValue, Consumer<T> setter) {
-        if (newValue == null || Objects.equals(oldValue, newValue)) {
-            return;
-        }
-        setter.accept(newValue);
-        audit.record(j, actor, "UPDATED", field, oldValue, newValue);
+        audit.change(j, actor, "UPDATED", field, oldValue, newValue, setter);
     }
 
     private static Map<Long, Long> toMap(List<Object[]> rows) {

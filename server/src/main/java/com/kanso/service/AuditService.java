@@ -7,11 +7,27 @@ import com.kanso.repository.AuditLogRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
+import java.util.Objects;
+import java.util.function.Consumer;
+
 @Service
 @RequiredArgsConstructor
 public class AuditService {
 
     private final AuditLogRepository logs;
+
+    /**
+     * Applies a field change and records it. A null new value or an unchanged value is ignored.
+     * Returns true when the value changed.
+     */
+    public <T> boolean change(Jira jira, User actor, String action, String field, T oldValue, T newValue, Consumer<T> setter) {
+        if (newValue == null || Objects.equals(oldValue, newValue)) {
+            return false;
+        }
+        setter.accept(newValue);
+        record(jira, actor, action, field, oldValue, newValue);
+        return true;
+    }
 
     /** Records who changed what on a Jira. A null actor is logged as "System". */
     public void record(Jira jira, User actor, String action, String field, Object oldValue, Object newValue) {

@@ -3,22 +3,33 @@ package com.kanso.web;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpStatusCode;
+import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.lang.Nullable;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.DisabledException;
+import org.springframework.web.ErrorResponse;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
-import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.context.request.WebRequest;
+import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 
 import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
+/**
+ * Maps every error to {@link ApiError}. Extending Spring's base advice keeps standard MVC failures (malformed JSON,
+ * missing parameters or file parts, oversized uploads, unknown routes) as 4xx instead of falling into the 500 catch-all.
+ */
 @RestControllerAdvice
-public class GlobalExceptionHandler {
+public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
     private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
@@ -27,13 +38,6 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(ApiException.class)
     ResponseEntity<ApiError> handleApi(ApiException e) {
         return build(e.getStatus(), e.getMessage(), Map.of());
-    }
-
-    @ExceptionHandler(MethodArgumentNotValidException.class)
-    ResponseEntity<ApiError> handleValidation(MethodArgumentNotValidException e) {
-        Map<String, String> fields = new LinkedHashMap<>();
-        e.getBindingResult().getFieldErrors().forEach(f -> fields.putIfAbsent(f.getField(), f.getDefaultMessage()));
-        return build(HttpStatus.BAD_REQUEST, "Validation failed", fields);
     }
 
     @ExceptionHandler({BadCredentialsException.class, DisabledException.class})
@@ -51,15 +55,39 @@ public class GlobalExceptionHandler {
         return build(HttpStatus.CONFLICT, "The change conflicts with existing data", Map.of());
     }
 
-    @ExceptionHandler(MaxUploadSizeExceededException.class)
-    ResponseEntity<ApiError> handleUploadSize(MaxUploadSizeExceededException e) {
-        return build(HttpStatus.PAYLOAD_TOO_LARGE, "File is too large", Map.of());
-    }
-
     @ExceptionHandler(Exception.class)
     ResponseEntity<ApiError> handleOther(Exception e) {
         log.error("Unhandled error", e);
         return build(HttpStatus.INTERNAL_SERVER_ERROR, "Unexpected server error", Map.of());
+    }
+
+    @Override
+    protected ResponseEntity<Object> handleMethodArgumentNotValid(MethodArgumentNotValidException e, HttpHeaders headers,
+                                                                  HttpStatusCode status, WebRequest request) {
+        Map<String, String> fields = new LinkedHashMap<>();
+        e.getBindingResult().getFieldErrors().forEach(f -> fields.putIfAbsent(f.getField(), f.getDefaultMessage()));
+        return ResponseEntity.status(status).body(new ApiError(status.value(), "Validation failed", Instant.now(), fields));
+    }
+
+    @Override
+    protected ResponseEntity<Object> handleExceptionInternal(Exception ex, @Nullable Object body, HttpHeaders headers,
+                                                             HttpStatusCode status, WebRequest request) {
+        return ResponseEntity.status(status).headers(headers)
+                .body(new ApiError(status.value(), messageFor(ex, body, status), Instant.now(), Map.of()));
+    }
+
+    private static String messageFor(Exception ex, Object body, HttpStatusCode status) {
+        if (ex instanceof HttpMessageNotReadableException) {
+            return "Malformed or invalid request body";
+        }
+        if (body instanceof ProblemDetail problem && problem.getDetail() != null) {
+            return problem.getDetail();
+        }
+        if (ex instanceof ErrorResponse response && response.getBody().getDetail() != null) {
+            return response.getBody().getDetail();
+        }
+        HttpStatus http = HttpStatus.resolve(status.value());
+        return http != null ? http.getReasonPhrase() : "Request failed";
     }
 
     private ResponseEntity<ApiError> build(HttpStatus status, String message, Map<String, String> fields) {

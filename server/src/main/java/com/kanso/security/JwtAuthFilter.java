@@ -32,7 +32,7 @@ public class JwtAuthFilter extends OncePerRequestFilter {
         if (header != null && header.startsWith(PREFIX) && SecurityContextHolder.getContext().getAuthentication() == null) {
             jwtService.validate(header.substring(PREFIX.length()))
                     .flatMap(users::findByEmailIgnoreCase)
-                    .filter(user -> user.isActive())
+                    .filter(user -> user.canSignIn())
                     .ifPresent(user -> {
                         var principal = new AuthUser(user.getId(), user.getEmail(), user.getRole());
                         var auth = new UsernamePasswordAuthenticationToken(

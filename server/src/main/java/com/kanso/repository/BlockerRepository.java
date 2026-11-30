@@ -15,4 +15,8 @@ public interface BlockerRepository extends JpaRepository<Blocker, Long> {
     /** Rows of [jiraId, count] for open blockers. */
     @Query("select b.jira.id, count(b) from Blocker b where b.status = com.kanso.domain.ItemStatus.OPEN group by b.jira.id")
     List<Object[]> countOpenGroupedByJira();
+
+    @Query("select b from Blocker b join fetch b.jira left join fetch b.raisedBy "
+            + "where b.status = com.kanso.domain.ItemStatus.OPEN order by b.createdAt asc")
+    List<Blocker> findAllOpenWithJira();
 }

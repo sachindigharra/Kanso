@@ -15,10 +15,21 @@ public final class Requests {
     public record CreateUser(
             @NotBlank String name,
             @NotBlank @Email String email,
-            @NotBlank @Size(min = 8, message = "must be at least 8 characters") String password,
+            @NotBlank @Size(min = 8, max = 72, message = "must be 8-72 characters") String password,
             @NotNull Role role) {}
 
-    public record UpdateUser(String name, Role role, Boolean active, @Size(min = 8) String password) {}
+    /** Role is not accepted here: self-registered users are always Viewers. */
+    public record Register(
+            @NotBlank @Size(max = 100) String name,
+            @NotBlank @Email @Size(max = 255) String email,
+            @NotBlank @Size(min = 8, max = 72, message = "must be 8-72 characters") String password) {}
+
+    /** Null fields are left unchanged. Setting status ACTIVE approves a pending user. */
+    public record UpdateUser(
+            @Size(max = 100) String name,
+            Role role,
+            UserStatus status,
+            @Size(min = 8, max = 72, message = "must be 8-72 characters") String password) {}
 
     public record CreateProject(@NotBlank String name, String description) {}
 
@@ -78,4 +89,27 @@ public final class Requests {
     public record CarryForward(
             @NotBlank @Pattern(regexp = "\\d{4}-(0[1-9]|1[0-2])") String fromMonth,
             @NotBlank @Pattern(regexp = "\\d{4}-(0[1-9]|1[0-2])") String toMonth) {}
+
+    /** A daily update on a Jira. Every field is optional but at least one must be filled in. */
+    public record WorklogInput(
+            LocalDate entryDate,
+            @Size(max = 2000) String completedToday,
+            @Min(0) @Max(100) Integer progressPercent,
+            @Size(max = 500) String statusNote,
+            @Size(max = 2000) String nextSteps,
+            @Size(max = 2000) String blockers,
+            Boolean raiseBlocker,
+            @Size(max = 2000) String testingActivities,
+            TestStatus testingStatus,
+            ValidationStatus validationStatus,
+            @Size(max = 4000) String comments) {}
+
+    /** Text-only correction of an update. Null leaves a field unchanged, blank clears it. */
+    public record WorklogEdit(
+            @Size(max = 2000) String completedToday,
+            @Size(max = 500) String statusNote,
+            @Size(max = 2000) String nextSteps,
+            @Size(max = 2000) String blockers,
+            @Size(max = 2000) String testingActivities,
+            @Size(max = 4000) String comments) {}
 }
