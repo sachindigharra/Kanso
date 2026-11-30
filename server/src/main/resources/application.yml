@@ -1,0 +1,37 @@
+spring:
+  application:
+    name: kanso-server
+  datasource:
+    # Zero-config local database. Use the "postgres" profile for PostgreSQL.
+    url: jdbc:h2:file:./data/kanso;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;AUTO_SERVER=TRUE
+    username: sa
+    password: ""
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: update
+  servlet:
+    multipart:
+      max-file-size: 25MB
+      max-request-size: 30MB
+
+server:
+  port: 8080
+
+kanso:
+  jwt:
+    # Override in every real environment: KANSO_JWT_SECRET (min 32 characters)
+    secret: ${KANSO_JWT_SECRET:kanso-dev-only-secret-change-me-0123456789}
+    expiration-minutes: 480
+  cors:
+    allowed-origins: http://localhost:5173
+  storage:
+    dir: ./uploads
+  escalation:
+    open-point-days: 5
+    deadline-warning-days: 2
+  notifications:
+    teams-webhook-url: ${KANSO_TEAMS_WEBHOOK:}
+    email-from: ${KANSO_MAIL_FROM:}
+  seed:
+    enabled: true

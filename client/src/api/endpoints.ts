@@ -1,0 +1,120 @@
+import { http } from './http'
+import type {
+  AuditEntry,
+  BaStats,
+  CarryForwardResult,
+  DeveloperStats,
+  DocType,
+  DocumentItem,
+  Item,
+  Jira,
+  JiraDetailsInput,
+  JiraFilters,
+  NotificationItem,
+  Phase,
+  Project,
+  ProjectDashboard,
+  Role,
+  TesterStats,
+  TimeEntry,
+  User,
+} from './types'
+
+const data = <T>(promise: Promise<{ data: T }>) => promise.then((r) => r.data)
+
+export const authApi = {
+  login: (email: string, password: string) =>
+    data<{ token: string; user: User }>(http.post('/auth/login', { email, password })),
+  me: () => data<User>(http.get('/auth/me')),
+}
+
+export const userApi = {
+  list: (includeInactive = false) => data<User[]>(http.get('/users', { params: { includeInactive } })),
+  create: (body: { name: string; email: string; password: string; role: Role }) =>
+    data<User>(http.post('/users', body)),
+  update: (id: number, body: { name?: string; role?: Role; active?: boolean; password?: string }) =>
+    data<User>(http.put(`/users/${id}`, body)),
+}
+
+export const projectApi = {
+  list: () => data<Project[]>(http.get('/projects')),
+  create: (body: { name: string; description?: string }) => data<Project>(http.post('/projects', body)),
+}
+
+export const jiraApi = {
+  list: (filters: JiraFilters = {}) => data<Jira[]>(http.get('/jiras', { params: filters })),
+  get: (id: number) => data<Jira>(http.get(`/jiras/${id}`)),
+  create: (body: JiraDetailsInput) => data<Jira>(http.post('/jiras', body)),
+  update: (id: number, body: JiraDetailsInput) => data<Jira>(http.put(`/jiras/${id}`, body)),
+  assign: (id: number, body: { baId?: number | null; developerId?: number | null; testerId?: number | null }) =>
+    data<Jira>(http.put(`/jiras/${id}/assignment`, body)),
+  updateDesign: (id: number, body: Partial<Jira>) => data<Jira>(http.put(`/jiras/${id}/design`, body)),
+  updateDevelopment: (id: number, body: Partial<Jira>) => data<Jira>(http.put(`/jiras/${id}/development`, body)),
+  updateTesting: (id: number, body: Partial<Jira>) => data<Jira>(http.put(`/jiras/${id}/testing`, body)),
+  transition: (id: number, targetPhase: Phase) =>
+    data<Jira>(http.post(`/jiras/${id}/transition`, { targetPhase })),
+  audit: (id: number) => data<AuditEntry[]>(http.get(`/jiras/${id}/audit`)),
+  months: () => data<string[]>(http.get('/months')),
+  carryForward: (fromMonth: string, toMonth: string) =>
+    data<CarryForwardResult>(http.post('/months/carry-forward', { fromMonth, toMonth })),
+}
+
+export const itemApi = {
+  openPoints: (id: number) => data<Item[]>(http.get(`/jiras/${id}/open-points`)),
+  addOpenPoint: (id: number, description: string) =>
+    data<Item>(http.post(`/jiras/${id}/open-points`, { description })),
+  resolveOpenPoint: (id: number, pointId: number) => http.post(`/jiras/${id}/open-points/${pointId}/resolve`),
+  blockers: (id: number) => data<Item[]>(http.get(`/jiras/${id}/blockers`)),
+  addBlocker: (id: number, description: string) =>
+    data<Item>(http.post(`/jiras/${id}/blockers`, { description })),
+  resolveBlocker: (id: number, blockerId: number) => http.post(`/jiras/${id}/blockers/${blockerId}/resolve`),
+  documents: (id: number) => data<DocumentItem[]>(http.get(`/jiras/${id}/documents`)),
+  addDocument: (id: number, form: { docType: DocType; name?: string; link?: string; file?: File }) => {
+    const body = new FormData()
+    body.append('docType', form.docType)
+    if (form.name) body.append('name', form.name)
+    if (form.link) body.append('link', form.link)
+    if (form.file) body.append('file', form.file)
+    return data<DocumentItem>(http.post(`/jiras/${id}/documents`, body))
+  },
+  time: (id: number) => data<TimeEntry[]>(http.get(`/jiras/${id}/time`)),
+  logTime: (id: number, body: { hours: number; workDate?: string; note?: string }) =>
+    data<TimeEntry>(http.post(`/jiras/${id}/time`, body)),
+}
+
+export const dashboardApi = {
+  project: (month?: string) => data<ProjectDashboard>(http.get('/dashboard/project', { params: { month } })),
+  businessAnalysts: (month?: string) =>
+    data<BaStats[]>(http.get('/dashboard/business-analysts', { params: { month } })),
+  developers: (month?: string) => data<DeveloperStats[]>(http.get('/dashboard/developers', { params: { month } })),
+  testers: (month?: string) => data<TesterStats[]>(http.get('/dashboard/testers', { params: { month } })),
+}
+
+export const notificationApi = {
+  list: () => data<NotificationItem[]>(http.get('/notifications')),
+  unreadCount: () => data<{ count: number }>(http.get('/notifications/unread-count')),
+  markRead: (id: number) => http.post(`/notifications/${id}/read`),
+  markAllRead: () => http.post('/notifications/read-all'),
+}
+
+export const adminApi = {
+  audit: (limit = 200) => data<AuditEntry[]>(http.get('/audit', { params: { limit } })),
+  runEscalations: () =>
+    data<{ openPointEscalations: number; deadlineAlerts: number; missingDocumentAlerts: number }>(
+      http.post('/admin/escalations/run'),
+    ),
+}
+
+/** Downloads through axios so the Authorization header is sent. */
+export async function downloadFile(url: string, fallbackName: string) {
+  const response = await http.get(url, { responseType: 'blob' })
+  const disposition: string | undefined = response.headers['content-disposition']
+  const match = disposition?.match(/filename\*?=(?:UTF-8'')?"?([^";]+)"?/i)
+  const name = match ? decodeURIComponent(match[1]) : fallbackName
+  const href = URL.createObjectURL(response.data)
+  const link = document.createElement('a')
+  link.href = href
+  link.download = name
+  link.click()
+  URL.revokeObjectURL(href)
+}

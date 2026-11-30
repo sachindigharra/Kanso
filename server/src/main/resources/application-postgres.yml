@@ -1,0 +1,8 @@
+spring:
+  datasource:
+    url: ${KANSO_DB_URL:jdbc:postgresql://localhost:5432/kanso}
+    username: ${KANSO_DB_USER:kanso}
+    password: ${KANSO_DB_PASSWORD:kanso}
+  jpa:
+    hibernate:
+      ddl-auto: update
